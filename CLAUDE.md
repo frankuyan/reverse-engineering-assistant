@@ -106,6 +106,30 @@ claude mcp add ReVa -- mcp-reva
 mcp-reva --verbose
 ```
 
+## Claude Code Plugin
+
+The `ReVa/` directory contains a Claude Code plugin with specialized skills for reverse engineering tasks:
+
+**Skills Available:**
+- `binary-triage` - Quick binary assessment and initial reconnaissance
+- `ctf-crypto` - Cryptography analysis for CTF challenges (with patterns)
+- `ctf-pwn` - Binary exploitation for CTF challenges (with patterns)
+- `ctf-rev` - Reverse engineering for CTF challenges (with patterns)
+- `deep-analysis` - Comprehensive binary analysis workflows (with examples and patterns)
+
+**Plugin Configuration:**
+- `.claude-plugin/plugin.json` - Plugin metadata
+- `.mcp.json` - MCP server configuration for Claude Code (uses `uv run mcp-reva`)
+- Auto-installs ReVa as MCP server when plugin is loaded
+
+**Usage:**
+```bash
+# Install the plugin in Claude Code
+claude plugin install ReVa/
+
+# Skills are automatically available in Claude Code sessions
+```
+
 ## Project Structure
 
 ### Architecture Overview
@@ -138,7 +162,7 @@ mcp-reva CLI → PyGhidra → ReVaLauncher → Jetty (HTTP)
 - **Foundation Layer** (`util/`) - AddressUtil, ProgramLookupUtil, DataTypeParserUtil, etc.
 - **Plugin Layer** (`plugin/`) - ConfigManager, RevaProgramManager, Ghidra lifecycle
 - **Server Layer** (`server/`) - McpServerManager, Jetty server, streamable transport
-- **Tool Layer** (`tools/`) - 11 specialized tool packages (decompiler, functions, strings, etc.)
+- **Tool Layer** (`tools/`) - 12 specialized tool packages (bookmarks, comments, data, datatypes, decompiler, functions, memory, project, strings, structures, symbols, xrefs)
 - **Resource Layer** (`resources/`) - Read-only MCP resource providers
 - **Headless Layer** (`headless/`) - RevaHeadlessLauncher for PyGhidra integration
 
@@ -154,7 +178,7 @@ src/main/java/reva/          # Java extension code
   ├── util/                  # Foundational utilities (ALWAYS use these!)
   ├── plugin/                # ConfigManager, plugin lifecycle
   ├── server/                # McpServerManager, Jetty
-  ├── tools/                 # 11 tool provider packages
+  ├── tools/                 # 12 tool provider packages
   ├── resources/             # MCP resource providers
   ├── headless/              # RevaHeadlessLauncher
   └── ui/                    # Optional GUI components
@@ -163,13 +187,31 @@ src/test.slow/               # Java integration tests (GUI required, fork=1)
 src/reva_cli/                # Python CLI for stdio transport
 tests/                       # Python tests (pytest)
 scripts/                     # Helper scripts (reva_headless_server.py)
+ReVa/                        # Claude Code plugin
+  ├── .claude-plugin/        # Plugin metadata
+  ├── .mcp.json              # MCP server configuration
+  └── skills/                # Specialized RE skills (5 skill packages)
 ```
 
 ### Package-Level Documentation
 Each major package contains its own CLAUDE.md file with detailed implementation guidance:
 - **Essential Infrastructure**: `util/`, `plugin/`, `server/` - Core systems documentation
-- **Tool Providers**: Each of the 11 tool packages has comprehensive implementation guides
+- **Tool Providers**: Each of the 12 tool packages has comprehensive implementation guides
 - **Supporting Systems**: `resources/`, `services/`, `ui/` - Specialized component documentation
+
+## Recent Features
+
+### Auto-Analysis for Imported Files
+- Files imported via `import-file` tool are automatically analyzed using Ghidra's AutoAnalysisManager
+- Configurable timeout (default: 10 minutes) prevents hung analysis operations
+- Analyzed files are automatically checked into version control with appropriate commit messages
+- Uses TimeoutTaskMonitor for safe operation termination
+
+### Version Control Integration
+- Programs can be checked in/out for concurrent editing workflows
+- Auto-checkout before modifications (set-function-prototype, rename-variables, etc.)
+- Automatic save before checkin to ensure all changes are persisted
+- Version control operations tracked in tool responses
 
 ## Development Guidelines
 
@@ -239,6 +281,18 @@ When adding new tools to DecompilerToolProvider:
 - **Headless Mode**: ConfigManager with File or InMemory backend
 - **Claude CLI Mode**: Uses random port, minimal config (optimized for stdio)
 
+### Configuration Options
+Available in GUI mode (File > Edit > Options > ReVa Server Options):
+- **Server Port** (default: 8080) - HTTP server port
+- **Server Host** (default: 127.0.0.1) - HTTP server bind address
+- **Server Enabled** (default: true) - Enable/disable MCP server
+- **API Key Authentication Enabled** (default: false) - Require API key for requests
+- **API Key** - API key for authentication (if enabled)
+- **Debug Mode** (default: false) - Enable verbose debug logging
+- **Max Decompiler Search Functions** (default: 1000) - Limit for decompiler search operations
+- **Decompiler Timeout Seconds** (default: 10) - Timeout for individual decompilation operations
+- **Import Analysis Timeout Seconds** (default: 600) - Timeout for auto-analysis when importing files
+
 ## External Dependencies
 
 ### Java
@@ -250,7 +304,7 @@ When adding new tools to DecompilerToolProvider:
 
 ### Python
 - Python: 3.10+ (managed via uv)
-- PyGhidra: 1.0.0+ (Ghidra initialization)
+- PyGhidra: 2.2.0+ (Ghidra initialization)
 - MCP: Latest (stdio transport implementation)
 - httpx + httpx-sse: MCP HTTP client (for StdioBridge)
 
